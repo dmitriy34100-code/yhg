@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FriendTest 2026 — Насколько мы близки?</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --secondary: #ec4899;
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container { width: 100%; max-width: 600px; }
+
+        .card {
+            background: var(--card);
+            padding: 30px;
+            border-radius: 24px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        h1, h2 { text-align: center; background: linear-gradient(to right, #818cf8, #f472b6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        .input-group { margin-bottom: 20px; }
+        input[type="text"] {
+            width: 100%; padding: 15px; border-radius: 12px; border: 1px solid #334155;
+            background: #0f172a; color: white; font-size: 16px; box-sizing: border-box;
+        }
+
+        .level-selector { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 20px 0; }
+        .level-btn {
+            padding: 15px 5px; border-radius: 12px; border: 1px solid #334155;
+            background: #1e293b; color: #94a3b8; cursor: pointer; transition: 0.3s; font-weight: bold;
+        }
+        .level-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+        .btn-main {
+            width: 100%; padding: 18px; border-radius: 12px; border: none;
+            background: linear-gradient(45deg, var(--primary), var(--secondary));
+            color: white; font-size: 18px; font-weight: bold; cursor: pointer; margin-top: 10px;
+        }
+
+        .instruction { background: rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; font-size: 14px; margin-bottom: 20px; line-height: 1.5; color: #cbd5e1; }
+
+        .question-box { background: #334155; padding: 20px; border-radius: 16px; margin-bottom: 20px; }
+        .opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .opt-btn { padding: 12px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: white; cursor: pointer; }
+        .opt-btn.selected { background: var(--secondary); border-color: var(--secondary); }
+
+        .leaderboard { margin-top: 20px; border-top: 1px solid #334155; padding-top: 20px; }
+        .leader-item { display: flex; justify-content: space-between; padding: 10px; background: rgba(255,255,255,0.05); margin-bottom: 5px; border-radius: 8px; }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="screen-start" class="card">
+        <h1>FriendTest 2026</h1>
+        <div class="instruction">
+            <b>Как это работает?</b><br>
+            1. Введи свое имя и выбери сложность.<br>
+            2. Ответь на вопросы о себе.<br>
+            3. Отправь ссылку другу. Он попытается угадать твои ответы!
+        </div>
+        <div class="input-group">
+            <label>Твое имя:</label>
+            <input type="text" id="user-name" placeholder="Напр. Иван">
+        </div>
+        <label>Выбери уровень сложности:</label>
+        <div class="level-selector">
+            <button class="level-btn active" onclick="setLv(1, this)">Легкий<br><small>10 вопр.</small></button>
+            <button class="level-btn" onclick="setLv(2, this)">Средний<br><small>15 вопр.</small></button>
+            <button class="level-btn" onclick="setLv(3, this)">Хардкор<br><small>20 вопр.</small></button>
+        </div>
+        <button class="btn-main" onclick="startSetup()">Создать тест</button>
+    </div>
+
+    <div id="screen-setup" class="card hidden">
+        <h2 id="setup-title">Вопросы о тебе</h2>
+        <div id="setup-questions"></div>
+        <button class="btn-main" onclick="finishSetup()">Получить ссылку</button>
+    </div>
+
+    <div id="screen-link" class="card hidden">
+        <h2>Тест готов! 🎉</h2>
+        <p>Скопируй ссылку и отправь другу:</p>
+        <input type="text" id="final-link" readonly onclick="this.select()">
+        <button class="btn-main" onclick="copyLink()">Копировать ссылку</button>
+        <div class="leaderboard" id="local-board">
+            <h3>Твои достижения</h3>
+            <p style="font-size: 12px; color: #94a3b8;">Здесь будут результаты друзей, когда они пройдут тест на твоем устройстве.</p>
+        </div>
+    </div>
+
+    <div id="screen-quiz" class="card hidden">
+        <h2 id="quiz-header">Привет!</h2>
+        <p id="quiz-sub">Твой друг подготовил тест. Как тебя зовут?</p>
+        <input type="text" id="friend-name" placeholder="Твое имя">
+        <div id="quiz-questions" class="hidden"></div>
+        <button class="btn-main" id="quiz-btn" onclick="startFriendQuiz()">Начать тест</button>
+    </div>
+
+    <div id="screen-result" class="card hidden">
+        <h2>Результат теста</h2>
+        <div id="result-text" style="font-size: 40px; text-align: center; margin: 20px 0;"></div>
+        <div id="result-msg" style="text-align: center; margin-bottom: 20px;"></div>
+        <button class="btn-main" onclick="location.href=location.pathname">Создать свой тест</button>
+    </div>
+</div>
+
+<script>
+    const allQuestions = {
+        1: [ // ЛЕГКИЕ
+            {q: "Мой любимый цвет?", a: ["Красный", "Синий", "Черный", "Белый"]},
+            {q: "Кого я больше люблю?", a: ["Кошек", "Собак", "Всех", "Никого"]},
+            {q: "Любимое время года?", a: ["Лето", "Осень", "Зима", "Весна"]},
+            {q: "Я люблю сладкое?", a: ["Да, обожаю", "Нет, фу", "Только шоколад", "Под настроение"]},
+            {q: "Что я выберу?", a: ["Чай", "Кофе", "Газировку", "Сок"]},
+            {q: "Мой любимый день недели?", a: ["Пятница", "Суббота", "Воскресенье", "Понедельник"]},
+            {q: "Я люблю гулять?", a: ["Да", "Нет, я домосед", "Только ночью", "Если позовут"]},
+            {q: "Любимый фрукт?", a: ["Яблоко", "Банан", "Манго", "Арбуз"]},
+            {q: "Я часто опаздываю?", a: ["Всегда", "Никогда", "Иногда", "Специально"]},
+            {q: "Любимый жанр кино?", a: ["Комедия", "Ужасы", "Мультики", "Боевик"]}
+        ],
+        2: [ // СРЕДНИЕ
+            {q: "Мой стиль музыки?", a: ["Рэп", "Рок", "Поп", "Классика"]},
+            {q: "Что мне важнее в человеке?", a: ["Честность", "Юмор", "Деньги", "Внешность"]},
+            {q: "Идеальный вечер?", a: ["В клубе", "Дома под одеялом", "На прогулке", "За компом"]},
+            {q: "Умею ли я готовить?", a: ["Да, шеф", "Могу выжить", "Только бутерброды", "Заказываю"]},
+            {q: "Веришь ли ты, что я верю в удачу?", a: ["Да", "Нет", "Только в пятницу 13", "Иногда"]},
+            {q: "Самый страшный мой страх?", a: ["Пауки", "Высота", "Темнота", "Одиночество"]},
+            {q: "Мой любимый предмет в школе?", a: ["История", "Математика", "Физра", "Прогулы"]},
+            {q: "Я сова или жаворонок?", a: ["Сова", "Жаворонок", "Постоянно сплю", "Бессонница"]},
+            {q: "Что я выберу в отпуске?", a: ["Море", "Горы", "Европа", "Дача"]},
+            {q: "Мой размер обуви? (Примерно)", a: ["Маленький", "Средний", "Большой", "Огромный"]},
+            {q: "Я люблю шумные компании?", a: ["Да!", "Нет, только 1-2 друга", "Зависит от настроения", "Только если там есть еда"]},
+            {q: "Как я отношусь к спорту?", a: ["Занимаюсь", "Смотрю по ТВ", "Ненавижу", "Хочу начать в понедельник"]},
+            {q: "Любимый праздник?", a: ["Новый год", "ДР", "8 марта/23 фев", "Хэллоуин"]},
+            {q: "Какой у меня характер?", a: ["Добрый", "Вредный", "Тихий", "Взрывной"]},
+            {q: "Я доверяю людям?", a: ["Всем", "Никому", "Только близким", "Часто ошибаюсь"]}
+        ],
+        3: [ // ХАРДКОР (20 вопр)
+            {q: "В чем мой главный талант?", a: ["Творчество", "Логика", "Общение", "Лень"]},
+            {q: "Мой любимый бренд одежды?", a: ["Nike/Adidas", "Gucci/Prada", "H&M/ZARA", "Ноунейм"]},
+            {q: "О чем я мечтаю больше всего?", a: ["Путешествия", "Богатство", "Семья", "Мир во всем мире"]},
+            {q: "Что я сделаю, если найду 100$?", a: ["Потрачу", "Отложу", "Верну", "Прогуляю"]},
+            {q: "Книга или Фильм?", a: ["Книга", "Фильм", "И то и то", "ТикТок"]},
+            {q: "Какой суперсилой я хотел бы владеть?", a: ["Летать", "Телепортация", "Читать мысли", "Невидимость"]},
+            {q: "Любимый мессенджер?", a: ["Telegram", "WhatsApp", "VK", "Discord"]},
+            {q: "Я ревнивый человек?", a: ["Очень", "Вообще нет", "В меру", "Скрываю это"]},
+            {q: "Любимая игра?", a: ["Minecraft", "CS/Dota", "Sims", "Настолки"]},
+            {q: "Что меня больше всего бесит?", a: ["Ложь", "Глупость", "Жара", "Очереди"]},
+            {q: "Верю ли я в инопланетян?", a: ["Да", "Нет", "Я один из них", "Возможно"]},
+            {q: "Мое отношение к критике?", a: ["Прислушиваюсь", "Обижаюсь", "Игнорирую", "Критикую в ответ"]},
+            {q: "Кем я хотел стать в детстве?", a: ["Космонавтом", "Блогером", "Врачом", "Богачом"]},
+            {q: "Любимый фастфуд?", a: ["Бургер", "Шаурма", "Пицца", "Картошка фри"]},
+            {q: "Что я первым делом делаю утром?", a: ["В телефон", "Пью воду", "Умываюсь", "Сплю дальше"]},
+            {q: "Я умею хранить секреты?", a: ["Как могила", "Могу проболтаться", "Только важные", "Нет"]},
+            {q: "Мое отношение к деньгам?", a: ["Трачу всё", "Коплю", "Трачу с умом", "Вечно нет денег"]},
+            {q: "Любимый цвет волос у людей?", a: ["Темные", "Светлые", "Рыжие", "Яркие"]},
+            {q: "Что для меня важнее?", a: ["Карьера", "Дружба", "Любовь", "Свобода"]},
+            {q: "Я лидер или последователь?", a: ["Лидер", "Последователь", "Сам по себе", "Когда как"]}
+        ]
+    };
+
+    let currentLv = 1;
+    let selectedAnswers = [];
+    let creatorName = "";
+
+    function setLv(lv, btn) {
+        currentLv = lv;
+        document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function startSetup() {
+        creatorName = document.getElementById('user-name').value.trim();
+        if(!creatorName) return alert("Введи имя!");
+        
+        document.getElementById('screen-start').classList.add('hidden');
+        document.getElementById('screen-setup').classList.remove('hidden');
+        
+        const container = document.getElementById('setup-questions');
+        container.innerHTML = "";
+        selectedAnswers = new Array(allQuestions[currentLv].length).fill(null);
+
+        allQuestions[currentLv].forEach((q, idx) => {
+            let div = document.createElement('div');
+            div.className = "question-box";
+            div.innerHTML = `<div><b>${idx+1}. ${q.q}</b></div><div class="opt-grid">` + 
+                q.a.map((ans, i) => `<button class="opt-btn q-${idx}" onclick="pickAns(${idx},${i})">${ans}</button>`).join('') + `</div>`;
+            container.appendChild(div);
+        });
+    }
+
+    function pickAns(qIdx, aIdx) {
+        document.querySelectorAll(`.q-${qIdx}`).forEach(b => b.classList.remove('selected'));
+        event.target.classList.add('selected');
+        selectedAnswers[qIdx] = aIdx;
+    }
+
+    function finishSetup() {
+        if(selectedAnswers.includes(null)) return alert("Ответь на все вопросы!");
+        const data = {
+            n: creatorName,
+            lv: currentLv,
+            ans: selectedAnswers.join('')
+        };
+        const code = btoa(encodeURIComponent(JSON.stringify(data)));
+        const link = window.location.origin + window.location.pathname + '?t=' + code;
+        
+        document.getElementById('screen-setup').classList.add('hidden');
+        document.getElementById('screen-link').classList.remove('hidden');
+        document.getElementById('final-link').value = link;
+    }
+
+    function copyLink() {
+        const inp = document.getElementById('final-link');
+        inp.select();
+        document.execCommand('copy');
+        alert("Ссылка скопирована! Отправь её другу.");
+    }
+
+    // ЛОГИКА ДЛЯ ДРУГА
+    const urlParams = new URLSearchParams(window.location.search);
+    if(urlParams.has('t')) {
+        document.getElementById('screen-start').classList.add('hidden');
+        document.getElementById('screen-quiz').classList.remove('hidden');
+        const data = JSON.parse(decodeURIComponent(atob(urlParams.get('t'))));
+        document.getElementById('quiz-header').innerText = `Тест от: ${data.n}`;
+        window.quizData = data;
+    }
+
+    function startFriendQuiz() {
+        const fName = document.getElementById('friend-name').value.trim();
+        if(!fName) return alert("Введи свое имя!");
+        window.friendName = fName;
+
+        document.getElementById('friend-name').classList.add('hidden');
+        document.getElementById('quiz-sub').innerText = "Угадай мои ответы:";
+        document.getElementById('quiz-questions').classList.remove('hidden');
+        document.getElementById('quiz-btn').innerText = "Узнать результат";
+        document.getElementById('quiz-btn').onclick = calcResult;
+
+        const container = document.getElementById('quiz-questions');
+        allQuestions[window.quizData.lv].forEach((q, idx) => {
+            let div = document.createElement('div');
+            div.className = "question-box";
+            div.innerHTML = `<div><b>${q.q}</b></div><div class="opt-grid">` + 
+                q.a.map((ans, i) => `<button class="opt-btn fq-${idx}" onclick="pickFriendAns(${idx},${i})">${ans}</button>`).join('') + `</div>`;
+            container.appendChild(div);
+        });
+        window.friendAns = new Array(allQuestions[window.quizData.lv].length).fill(null);
+    }
+
+    function pickFriendAns(qIdx, aIdx) {
+        document.querySelectorAll(`.fq-${qIdx}`).forEach(b => b.classList.remove('selected'));
+        event.target.classList.add('selected');
+        window.friendAns[qIdx] = aIdx;
+    }
+
+    function calcResult() {
+        if(window.friendAns.includes(null)) return alert("Ответь на все вопросы!");
+        let score = 0;
+        const correctArr = window.quizData.ans.split('').map(Number);
+        window.friendAns.forEach((a, i) => { if(a === correctArr[i]) score++; });
+
+        document.getElementById('screen-quiz').classList.add('hidden');
+        document.getElementById('screen-result').classList.remove('hidden');
+        document.getElementById('result-text').innerText = `${score} / ${correctArr.length}`;
+        
+        let m = "";
+        if(score === correctArr.length) m = "ШОК! Ты знаешь меня лучше всех! 🏆";
+        else if(score > correctArr.length/2) m = "Хороший результат! Мы реально друзья. ✨";
+        else m = "Ну... ты пытался. Надо чаще общаться! 😅";
+        document.getElementById('result-msg').innerText = m;
+    }
+</script>
+
+</body>
+</html>
